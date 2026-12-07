@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nightly – daily task tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1f9;--panel:#ffffff;--ink:#1d2040;--mute:#6b6e8f;--line:#d9d6e6;--lit:#e0a028;--litink:#1d2040;--ring:#3a3f86;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14172e;--panel:#1c2040;--ink:#f1e9dc;--mute:#9a9cc0;--line:#2e3361;--lit:#f2b84b;--litink:#14172e;--ring:#8f94e8}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14172e;--panel:#1c2040;--ink:#f1e9dc;--mute:#9a9cc0;--line:#2e3361;--lit:#f2b84b;--litink:#14172e;--ring:#8f94e8}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1,h2{margin:0;font-weight:800;letter-spacing:-.02em}
+h1{font-size:1.6rem}h2{font-size:1.35rem}
+.nav{display:flex;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+.nav button,.ghost{background:none;border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+.nav button:hover,.ghost:hover{border-color:var(--ring)}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow span{font-size:.8rem;color:var(--mute);text-align:center;padding-bottom:4px}
+.cell{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:12px;background:none;overflow:hidden;padding:0;text-align:left}
+.cell .fill{position:absolute;left:0;right:0;bottom:0;background:var(--lit);opacity:.9;height:0;transition:height .35s}
+.cell .n{position:absolute;top:6px;left:8px;font-weight:600;font-size:.95rem;z-index:1}
+.cell .c{position:absolute;bottom:5px;right:7px;font-size:.7rem;color:var(--mute);z-index:1}
+.cell.full .n,.cell.full .c{color:var(--litink)}
+.cell.today{border-color:var(--ring);box-shadow:0 0 0 2px var(--ring) inset}
+.cell.sel{border-color:var(--ink);border-width:2px}
+.cell.blank{visibility:hidden}
+.legend{margin:12px 0 0;font-size:.85rem;color:var(--mute)}
+.sub{color:var(--mute);margin:2px 0 14px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 16px}
+.bar i{display:block;height:100%;width:0;background:var(--lit);transition:width .35s}
+ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+li input{width:22px;height:22px;accent-color:var(--lit);flex:none;cursor:pointer}
+li span{flex:1;overflow-wrap:anywhere}
+li.done span{text-decoration:line-through;color:var(--mute)}
+li .x{background:none;border:0;color:var(--mute);font-size:1.2rem;line-height:1;padding:2px 6px}
+li .x:hover{color:var(--ink)}
+.add{display:flex;gap:8px}
+.add input{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.add button{background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:10px 16px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.empty{color:var(--mute);margin:0 0 14px}
+details.bulk{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+details.bulk summary{cursor:pointer;font-weight:600}
+.bulk label{display:block;font-size:.85rem;color:var(--mute);margin:12px 0 4px}
+.bulk textarea,.bulk input[type=date]{width:100%;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.bulk textarea{min-height:84px;resize:vertical}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wd{display:flex;gap:6px;flex-wrap:wrap}
+.wd label{display:flex;align-items:center;gap:4px;margin:0;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px;cursor:pointer}
+.wd input{accent-color:var(--lit)}
+#bmsg{color:var(--mute);margin:10px 0 0;min-height:1.2em}
+.auth{max-width:980px;margin:0 auto;padding:16px 16px 0}
+.auth .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.auth [hidden]{display:none!important}
+.auth form{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 320px}
+.auth input{flex:1 1 140px;min-width:0;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.auth button{background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.auth button:hover{border-color:var(--ring)}
+#astate{flex:1 1 220px;color:var(--mute);font-size:.9rem}
+#amsg{margin:6px 2px 0;font-size:.85rem;color:var(--mute);min-height:1.1em}
+</style>
+</head>
+<body>
+<div class="auth"><div class="box">
+  <span id="astate" role="status">Loading…</span>
+  <form id="aform" onsubmit="return false">
+    <input id="aemail" type="email" placeholder="Email" autocomplete="email" aria-label="Email">
+    <input id="apass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" aria-label="Password">
+    <button id="ain" type="button">Sign in</button>
+    <button id="aup" type="button">Create account</button>
+  </form>
+  <button id="aout" type="button" hidden>Sign out</button>
+</div><p id="amsg"></p></div>
+<main>
+  <section class="panel" aria-label="Calendar">
+    <div class="head">
+      <h1 id="month"></h1>
+      <div class="nav"><button id="prev" aria-label="Previous month">‹</button><button id="today">Today</button><button id="next" aria-label="Next month">›</button></div>
+    </div>
+    <div class="dow" id="dow"></div>
+    <div class="grid" id="grid"></div>
+    <p class="legend">Each day fills with light as you finish its tasks.</p>
+  </section>
+  <section class="panel" aria-label="Day">
+    <h2 id="dtitle"></h2>
+    <p class="sub" id="dsub"></p>
+    <div class="bar"><i id="pbar"></i></div>
+    <ul id="list"></ul>
+    <p class="empty" id="empty" hidden>No tasks for this day yet. Add the first one below.</p>
+    <form class="add" id="form" onsubmit="return false">
+      <input id="inp" placeholder="Add a task for this day" maxlength="140" aria-label="New task">
+      <button id="addbtn" type="button">Add task</button>
+    </form>
+    <div class="row">
+      <button class="ghost" id="carry">Move unfinished to next day</button>
+      <button class="ghost" id="clear">Clear completed</button>
+    </div>
+    <details class="bulk" id="bulk">
+      <summary>Plan many days at once</summary>
+      <label for="btext">Tasks, one per line</label>
+      <textarea id="btext" placeholder="Read 20 pages&#10;Workout&#10;Review budget"></textarea>
+      <div class="dates">
+        <div><label for="bfrom">From</label><input type="date" id="bfrom"></div>
+        <div><label for="bto">To</label><input type="date" id="bto"></div>
+      </div>
+      <label>Repeat on</label>
+      <div class="wd" id="wd"></div>
+      <div class="row">
+        <button class="ghost" id="bgo" type="button">Add to these days</button>
+        <button class="ghost" id="bmonth" type="button">Use whole month</button>
+      </div>
+      <p id="bmsg" role="status"></p>
+    </details>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const LS="nightly-tracker-v1";
+let days={}, view=new Date(), sel=key(new Date()), sb=null, uid=null, timer=null;
+view.setDate(1);
+try{const s=localStorage.getItem(LS);if(s)days=JSON.parse(s)||{}}catch(e){}
+
+function save(){
+  try{localStorage.setItem(LS,JSON.stringify(days))}catch(e){}
+  if(!sb||!uid)return;
+  clearTimeout(timer);
+  setSync("Saving…");
+  timer=setTimeout(async()=>{
+    const {error}=await sb.from("tracker").upsert({user_id:uid,days:days,updated_at:new Date().toISOString()});
+    setSync(error?"Could not save to the database: "+error.message:"Saved to your account.");
+  },500);
+}
+const tasks=k=>days[k]||(days[k]=[]);
+const stat=k=>{const t=days[k]||[];return{n:t.length,d:t.filter(x=>x.d).length}};
+
+function renderCal(){
+  $("month").textContent=view.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const g=$("grid");g.textContent="";
+  const first=view.getDay(),dim=new Date(view.getFullYear(),view.getMonth()+1,0).getDate(),tk=key(new Date());
+  for(let i=0;i<first;i++){const b=document.createElement("div");b.className="cell blank";g.appendChild(b)}
+  for(let d=1;d<=dim;d++){
+    const k=key(new Date(view.getFullYear(),view.getMonth(),d)),s=stat(k),p=s.n?s.d/s.n:0;
+    const b=document.createElement("button");
+    b.className="cell"+(k===tk?" today":"")+(k===sel?" sel":"")+(p>=.55?" full":"");
+    b.setAttribute("aria-label",k+", "+s.d+" of "+s.n+" tasks done");
+    b.innerHTML='<i class="fill"></i><span class="n"></span><span class="c"></span>';
+    b.querySelector(".fill").style.height=(p*100)+"%";
+    b.querySelector(".n").textContent=d;
+    b.querySelector(".c").textContent=s.n?s.d+"/"+s.n:"";
+    b.onclick=()=>{sel=k;render()};
+    g.appendChild(b);
+  }
+}
+function renderDay(){
+  const [y,m,d]=sel.split("-").map(Number),dt=new Date(y,m-1,d);
+  $("dtitle").textContent=dt.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  const s=stat(sel);
+  $("dsub").textContent=s.n?(s.d===s.n?"Everything done. Good night.":s.d+" of "+s.n+" done tonight"):"Nothing planned yet";
+  $("pbar").style.width=(s.n?s.d/s.n*100:0)+"%";
+  const ul=$("list");ul.textContent="";
+  const t=days[sel]||[];
+  $("empty").hidden=t.length>0;
+  t.forEach(x=>{
+    const li=document.createElement("li");if(x.d)li.className="done";
+    const c=document.createElement("input");c.type="checkbox";c.checked=x.d;c.setAttribute("aria-label","Mark done");
+    c.onchange=()=>{x.d=c.checked;save();render()};
+    const sp=document.createElement("span");sp.textContent=x.t;
+    const del=document.createElement("button");del.className="x";del.textContent="×";del.setAttribute("aria-label","Delete task");
+    del.onclick=()=>{days[sel]=t.filter(y=>y!==x);save();render()};
+    li.append(c,sp,del);ul.appendChild(li);
+  });
+}
+function render(){renderCal();renderDay()}
+function addTask(){
+  const v=$("inp").value.trim();if(!v)return;
+  tasks(sel).push({id:Date.now()+Math.random(),t:v,d:false});
+  $("inp").value="";save();render();$("inp").focus();
+}
+$("addbtn").onclick=addTask;
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addTask()}});
+$("prev").onclick=()=>{view.setMonth(view.getMonth()-1);renderCal()};
+$("next").onclick=()=>{view.setMonth(view.getMonth()+1);renderCal()};
+$("today").onclick=()=>{const n=new Date();sel=key(n);view=new Date(n.getFullYear(),n.getMonth(),1);render()};
+$("clear").onclick=()=>{days[sel]=(days[sel]||[]).filter(x=>!x.d);save();render()};
+$("carry").onclick=()=>{
+  const [y,m,d]=sel.split("-").map(Number),nk=key(new Date(y,m-1,d+1));
+  const left=(days[sel]||[]).filter(x=>!x.d);if(!left.length)return;
+  days[sel]=(days[sel]||[]).filter(x=>x.d);
+  tasks(nk).push(...left);save();render();
+};
+const wdBox=$("wd");["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((n,i)=>{const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=true;c.value=i;l.append(c,document.createTextNode(n));wdBox.appendChild(l)});
+function monthRange(){$("bfrom").value=key(new Date(view.getFullYear(),view.getMonth(),1));$("bto").value=key(new Date(view.getFullYear(),view.getMonth()+1,0))}
+$("bulk").addEventListener("toggle",()=>{if($("bulk").open&&!$("bfrom").value)monthRange()});
+$("bmonth").onclick=monthRange;
+$("bgo").onclick=()=>{
+  const lines=$("btext").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  const f=$("bfrom").value,t=$("bto").value,msg=$("bmsg");
+  if(!lines.length){msg.textContent="Write at least one task first.";return}
+  if(!f||!t||f>t){msg.textContent="Pick a start date that is not after the end date.";return}
+  const wds=[...wdBox.querySelectorAll("input")].filter(c=>c.checked).map(c=>+c.value);
+  if(!wds.length){msg.textContent="Choose at least one weekday.";return}
+  const [fy,fm,fd]=f.split("-").map(Number);let added=0,n=0;
+  for(let i=0;i<366;i++){
+    const dt=new Date(fy,fm-1,fd+i),k=key(dt);if(k>t)break;
+    if(!wds.includes(dt.getDay()))continue;
+    n++;const arr=tasks(k);
+    lines.forEach(L=>{if(!arr.some(x=>x.t===L)){arr.push({id:Date.now()+Math.random(),t:L,d:false});added++}});
+  }
+  save();render();
+  msg.textContent="Added "+added+" task"+(added===1?"":"s")+" across "+n+" day"+(n===1?"":"s")+".";
+  $("btext").value="";
+};
+const dw=$("dow");["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(n=>{const s=document.createElement("span");s.textContent=n;dw.appendChild(s)});
+render();
+
+const SUPABASE_URL="YOUR_SUPABASE_URL", SUPABASE_KEY="YOUR_SUPABASE_ANON_KEY";
+function setSync(t){$("astate").textContent=t}
+function amsg(t){$("amsg").textContent=t||""}
+async function onUser(user){
+  uid=user?user.id:null;
+  $("aform").hidden=!!user;$("aout").hidden=!user;
+  if(!user){setSync("Not signed in. Tasks are saved on this device only.");return}
+  setSync("Loading your tasks…");
+  const {data,error}=await sb.from("tracker").select("days").eq("user_id",uid).maybeSingle();
+  if(error){setSync("Could not load: "+error.message);return}
+  if(data&&data.days&&Object.keys(data.days).length){
+    days=data.days;try{localStorage.setItem(LS,JSON.stringify(days))}catch(e){}
+    render();setSync("Signed in as "+user.email+". Saved to your account.");
+  }else{setSync("Signed in as "+user.email+".");save()}
+}
+if(!window.supabase||SUPABASE_URL.startsWith("YOUR_")){
+  $("aform").hidden=true;setSync("Database not set up yet. Tasks are saved on this device only.");
+}else{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb.auth.onAuthStateChange((ev,session)=>{
+    const u=session&&session.user;
+    if((u?u.id:null)===uid&&ev!=="INITIAL_SESSION")return;
+    setTimeout(()=>onUser(u),0);
+  });
+  const creds=()=>({email:$("aemail").value.trim(),password:$("apass").value});
+  $("ain").onclick=async()=>{amsg("");const {error}=await sb.auth.signInWithPassword(creds());if(error)amsg(error.message)};
+  $("aup").onclick=async()=>{
+    amsg("");const {data,error}=await sb.auth.signUp(creds());
+    if(error)amsg(error.message);
+    else if(!data.session)amsg("Account created. Check your email to confirm it, then sign in.");
+  };
+  $("aout").onclick=async()=>{await sb.auth.signOut();days={};try{localStorage.removeItem(LS)}catch(e){}render()};
+}
+</script>
+</body>
+</html>
